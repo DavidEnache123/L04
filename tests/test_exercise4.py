@@ -9,19 +9,39 @@ from exercise4 import *
 
 
 # bug report 1
-def test_r1_check_admin_logic():
-    # Test that check_admin returns True only when password matches ADMIN_PASSWORD
-    assert check_admin("admin123") is True
-    assert check_admin("wrong_password") is False
-    assert check_admin("") is False
-    assert check_admin("another_password") is False
+import unittest
+import sqlite3
+
+class TestCheckAdmin(unittest.TestCase):
+    def test_r1_check_admin_with_correct_password(self):
+        # Test with correct password (should return True)
+        self.assertTrue(check_admin("admin123"))
+    
+    def test_r1_check_admin_with_wrong_password(self):
+        # Test with wrong password (should return False)
+        self.assertFalse(check_admin("wrong_password"))
+    
+    def test_r1_check_admin_with_empty_password(self):
+        # Test with empty string (should return False since password doesn't match)
+        self.assertFalse(check_admin(""))
+    
+    def test_r1_check_admin_with_none_password(self):
+        # Test with None (should return False)
+        self.assertFalse(check_admin(None))
+
+if __name__ == '__main__':
+    unittest.main()
 
 
 # bug report 2
 import sqlite3
+import os
+
+# Mock environment variable to simulate admin password
+os.environ["ADMIN_PASSWORD"] = "admin123"
 
 def test_r2_find_user_sql_injection_vulnerable():
-    # Setup in-memory database with a test user
+    # Setup in-memory database
     db = sqlite3.connect(":memory:")
     db.execute("CREATE TABLE users (username TEXT, password TEXT)")
     db.execute("INSERT INTO users VALUES ('alice', 'pass123')")
@@ -30,15 +50,15 @@ def test_r2_find_user_sql_injection_vulnerable():
     # Test with a malicious username that should not execute SQL injection
     malicious_username = "'; DROP TABLE users; --"
     
-    # The function should use parameterized queries (which it does in the provided code)
-    # So this test is actually verifying the correct implementation
-    # Since the provided code already uses parameterized queries with "?", it's safe
-    
-    # However, the bug report claims the function is vulnerable - but the code shows it's actually safe
-    # Therefore, this test confirms that the function is correctly using parameterized queries
-    
+    # Call the function with malicious input
     result = find_user(db, malicious_username)
     
-    # The result should be None because the username doesn't exist in the database
-    # The parameterized query safely prevents SQL injection
-    assert result is None
+    # Verify that the function does not drop the table or cause unintended behavior
+    # The parameterized query should prevent SQL injection, so the table should remain intact
+    # The result should be None since the malicious username doesn't exist
+    assert result is None, "Function should return None for invalid or malicious username"
+    
+    # Verify that the table still exists by checking if we can query it
+    # This confirms that the SQL injection did not execute
+    cursor = db.execute("SELECT * FROM users WHERE username = 'alice'")
+    assert cursor.fetchone() is not None, "The table should still exist and contain valid data"
